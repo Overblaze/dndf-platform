@@ -77,6 +77,8 @@ export function LiveSheet({ store, id }: { store: CharacterStore; id: string }) 
   const [open, setOpen] = useState<{ key: string; kind: StatKind; rollable: boolean } | null>(null);
   const [dialog, setDialog] = useState<'rest' | 'edit' | 'look' | 'level' | 'history' | 'surge' | 'switch' | null>(() => { const wanted = asked.get('do'); return wanted === 'level' || wanted === 'edit' || wanted === 'surge' || wanted === 'history' ? wanted : null; });
   // The character as it was before the last level-up, kept until it is undone or dismissed.
+  // On a phone the less used buttons wait behind "More", so the numbers start near the top.
+  const [more, setMore] = useState(false);
   const [beforeLevel, setBeforeLevel] = useState<CharacterDoc | null>(null);
 
   if (loadError) return <p className="notice" role="alert">{loadError}</p>;
@@ -111,7 +113,10 @@ export function LiveSheet({ store, id }: { store: CharacterStore; id: string }) 
         <div>
           <h1>{sheet.name}</h1>
           <p className="soft">
-            {sheet.summary} <span className="chip">{VERSION_NAMES[doc.rulesVersion]}</span>
+            {sheet.summary} <span className="chip">{VERSION_NAMES[doc.rulesVersion]}</span>{' '}
+            <span className={live.status === 'error' || live.status === 'conflict' ? 'chip chip-damage' : 'chip'} role="status">
+              {store.local ? `${SAVE_TEXT[live.status]} on this device` : unsent && live.status === 'saved' ? 'Kept on this device, not sent yet' : SAVE_TEXT[live.status]}
+            </span>
           </p>
           {(sheet.conditions.length > 0 || doc.state.exhaustion > 0) && (
             <div className="chips" aria-label="Conditions">
@@ -122,12 +127,11 @@ export function LiveSheet({ store, id }: { store: CharacterStore; id: string }) 
             </div>
           )}
         </div>
-        <div className="row wrap">
-          <span className={live.status === 'error' || live.status === 'conflict' ? 'chip chip-damage' : 'chip'} role="status">
-            {store.local ? `${SAVE_TEXT[live.status]} on this device` : unsent && live.status === 'saved' ? 'Kept on this device, not sent yet' : SAVE_TEXT[live.status]}
-          </span>
+        <div className={more ? 'row wrap head-actions show-more' : 'row wrap head-actions'}>
           <button className="btn btn-primary" onClick={() => setDialog('rest')}>Rest</button>
           <button className="btn" onClick={() => setDialog('level')}>Level up</button>
+          <button className="btn more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>
+          <div className="row wrap more-actions">
           <button className="btn" onClick={() => setDialog('surge')}>+ Spirit Surge</button>
           <button className="btn" onClick={() => setDialog('edit')}>Edit</button>
           <button className="btn" onClick={() => setDialog('history')}>History</button>
@@ -135,6 +139,7 @@ export function LiveSheet({ store, id }: { store: CharacterStore; id: string }) 
           <button className="btn" onClick={() => downloadExport({ characters: [live.doc] })}>Export</button>
           <button className="btn" onClick={() => setDialog('look')}>Appearance</button>
           <Link className="btn" to="/sheet">All characters</Link>
+          </div>
         </div>
         {beforeLevel && (
           <p className="notice level-undo" role="status">

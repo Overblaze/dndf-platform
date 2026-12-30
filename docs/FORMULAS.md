@@ -75,7 +75,7 @@ The made-up characters in `packages/engine/src/testCharacters.ts` are checked ag
 | I Won't Abandon My Dreams | on death d20 ≥ 12 → 1 HP; exhaustion-6 death → exhaustion 5 | — | EH10 p.11 |
 | Healing Surge (ruling) | spend up to max(1, floor(total HD / 2)), ≤ remaining; each die + Con; once per short/long rest | up to 3 | EH10 p.11 |
 | Special Reactions | 2 per round; each usable prof times per short rest; Parry Blow / Deflect Projectile −(1d10 + level) | 3 each | EH10 p.11 |
-| Pirate Prestige max | ceil(level / 2); MVP +1d4 | 4 | EH10 p.12 |
+| Pirate Prestige max | ceil(level / 2); MVP +1d4, up to the max; points are counted on the Status tab and no rest changes them | 4 | EH10 p.12 |
 | Bounty (suggestion; player-editable) | L²×฿1M + crewmates×฿1M + fruit rarity lvl×฿10M + top Haki rarity lvl×฿10M + minor deeds×฿10M + major×฿100M + ship Con×฿1M + extra ships×฿10M + plunder×2 + civilians×฿100K + cities×฿10M + navy ships×฿10M + nobles×฿100M (Uncommon 1 … Legendary 4) | 49+8+10+30+15 = ฿112M | DMG p.107 (PDF page) |
 | Bounty on the sheet | level, the rarity of the strongest Haki feature and of a held Devil Fruit are read from the sheet; the other parts are counted by the player. A sheet derived without the private content leaves the fruit out. The player's own number replaces the total. A wanted poster keeps the bounty, epithet and terms as they were when it was issued | — | DMG p.107 |
 
@@ -123,7 +123,7 @@ Sample: level 5 — Dex 14, Cha 18.
 |---|---|---|---|
 | Spirit save DC / attack | 8 + prof + Cha / prof + Cha | 15 / +7 | EH10 p.194 (EH8.8 p.184) |
 | Jack of All Trades (from 2nd) | + floor(prof / 2) on ability checks without proficiency, initiative included | Stealth +3, Initiative +3 | EH10 p.195 |
-| Harmonic Weaponry | Cha for the chosen weapon's attack and damage (set per weapon) | rapier +7, 1d8 + 4 | EH10 p.195 |
+| Harmonic Weaponry | Choose the harmonic weapon on the Combat tab: proficient with it, and Cha for its attack and damage when higher than what it would use (an ability set on the weapon wins) | rapier +7, 1d8 + 4 (+8, 1d8 + 5 with Empowering Melody) | EH10 p.195 (EH8.8 p.185) |
 | Song of the Sea | 1d6; 1d8 at 9th, 1d10 at 13th, 1d12 at 17th | 1d6 | EH10 p.195 |
 | Floating chords | up to 3 held | — | EH10 p.194 |
 
@@ -270,7 +270,7 @@ Tested in `packages/engine/test/classgaps.test.ts`.
 | Hybrid: Power Enhancements, Flash Augment, Resilience Augment, Chain Channeling | spend 1, 2, 1 and 2 Hybrid Points |
 | Hybrid: Power Immunity (10th) | once per short or long rest (EH8.8 p.138; the v10 page, EH10 p.132, cuts the sentence off, so v10 uses the v8.8 wording by table ruling) |
 | Conqueror: Conqueror’s Command, Empower Conqueror’s Haki | spend a Leadership Die and roll it |
-| Virtuoso / Skald: Empowering Melody | switch: +1 to hit and damage with the harmonic weapon, +2 at 8th, +3 at 14th; the same number added to spell damage and healing |
+| Virtuoso / Skald: Empowering Melody | +1 to hit and damage with the chosen harmonic weapon only, +2 at 8th, +3 at 14th (a switch over every attack until one is chosen); the same number added to spell damage and healing |
 | Oracle: Enhanced Divination | once per long rest |
 | Renegade (v10): Fast Talker | 1d4 added to a Persuasion or Deception check |
 

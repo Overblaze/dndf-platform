@@ -1,4 +1,4 @@
-import { cite, CONDITIONS, DREAM_POINT_DIE, OPTIONAL_RULES, healingSurge, iWontAbandonMyDreams, nextHitDice, rescueDeathSave, rollDie, spendResource, ABANDON_DREAMS_DC } from '@dndf/engine';
+import { type SectionDef, cite, CONDITIONS, DREAM_POINT_DIE, MVP_PRESTIGE_DIE, PRESTIGE_TRACKER, OPTIONAL_RULES, healingSurge, iWontAbandonMyDreams, nextHitDice, rescueDeathSave, rollDie, spendResource, ABANDON_DREAMS_DC } from '@dndf/engine';
 import { useState } from 'react';
 import { Pips } from '../components/Pips';
 import { RuleText } from '../components/RuleText';
@@ -52,6 +52,13 @@ export function StatusTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
     const spent = Math.min(sheet.dreamPoints.max, Math.max(0, state.dreamPointsSpent + amount));
     live.setState({ ...state, dreamPointsSpent: spent }, `Dream Points ${sheet.dreamPoints.remaining} → ${sheet.dreamPoints.max - spent}`);
   };
+  // The DM hands these out, so + is never held back; past the maximum it only says so.
+  const prestige = (next: number, why = '') => live.setState({ ...state, trackers: { ...state.trackers, [PRESTIGE_TRACKER]: Math.max(0, next) } }, `Pirate Prestige ${sheet.prestige} → ${Math.max(0, next)}${why}`);
+  const mvp = () => {
+    const { total } = rolls.dice('Pirate Prestige: MVP', MVP_PRESTIGE_DIE);
+    prestige(Math.max(sheet.prestige, Math.min(sheet.prestigeMax, sheet.prestige + total)), ` (MVP, rolled ${total})`);
+  };
+  const prestigeRule = live.rules.get('rule.inspiration_dice_alternative_pirate_prestige');
   const [own, setOwn] = useState('');
   const addOwn = () => {
     const name = own.trim().slice(0, 40);
@@ -74,8 +81,30 @@ export function StatusTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
   return (
     <>
       <section className="card">
-        <h2>{on.dreamPoints ? 'Dream Points' : 'Pirate Prestige'}</h2>
-        {on.dreamPoints && <div className="resource">
+        <h2>Pirate Prestige</h2>
+        <div className="resource">
+          <div>
+            <div className="resource-name">{sheet.prestige} of {sheet.prestigeMax}</div>
+            <div className="page-ref">given by your DM, spent on crew role abilities · kept through rests · {cite(sheet.book, 12)}</div>
+          </div>
+          <div className="row">
+            <button className="btn" onClick={() => prestige(sheet.prestige - 1)} disabled={sheet.prestige === 0} aria-label="Spend a Pirate Prestige point">−</button>
+            <button className="btn" onClick={() => prestige(sheet.prestige + 1)} aria-label="Gain a Pirate Prestige point">+</button>
+          </div>
+        </div>
+        {sheet.prestige > sheet.prestigeMax && <p className="page-ref held-why">More than the maximum of {sheet.prestigeMax} (half your level, rounded up). Nothing is stopped.</p>}
+        <button className="btn" onClick={mvp} disabled={sheet.prestige >= sheet.prestigeMax}>MVP: gain {MVP_PRESTIGE_DIE}</button>
+        {prestigeRule && (
+          <details className="rule-text">
+            <summary>Rules text · {cite(prestigeRule.source.book, prestigeRule.source.page)}</summary>
+            <RuleText text={String(prestigeRule.text ?? '')} sections={prestigeRule.sections as SectionDef[] | undefined} book={prestigeRule.source.book} />
+          </details>
+        )}
+      </section>
+
+      {on.dreamPoints && <section className="card">
+        <h2>Dream Points</h2>
+        <div className="resource">
           <div>
             <div className="resource-name">{sheet.dreamPoints.remaining} of {sheet.dreamPoints.max}</div>
             <div className="page-ref">+{DREAM_POINT_DIE} after an attack, check or save · reset on level-up · {cite(sheet.book, 11)}</div>
@@ -85,10 +114,9 @@ export function StatusTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
             <button className="btn" onClick={() => dream(1)} disabled={sheet.dreamPoints.remaining === 0} aria-label="Spend a Dream Point">−</button>
             <button className="btn" onClick={() => dream(-1)} disabled={state.dreamPointsSpent === 0} aria-label="Regain a Dream Point">+</button>
           </div>
-        </div>}
-        <p className="page-ref">Pirate Prestige maximum: {sheet.prestigeMax} · {cite(sheet.book, 12)}</p>
-        {on.dreamPoints && <BookText sheet={sheet} name="Dream Points" />}
-      </section>
+        </div>
+        <BookText sheet={sheet} name="Dream Points" />
+      </section>}
 
       <section className="card">
         <h2>{surge ? 'Hit dice and Healing Surge' : 'Hit dice'}</h2>

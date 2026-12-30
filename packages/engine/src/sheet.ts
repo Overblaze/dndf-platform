@@ -1,7 +1,7 @@
 // Turns a saved character + the rules data into every number on the sheet, each with
 // its line-by-line breakdown. The website and the Discord bot both call this.
 import { CUSTOM_BOOK, customFeatureDef, rulesFor } from './customClass';
-import { DEFAULT_SETTINGS, SKILLS, crewRolesOf, type CampaignSettings, type CharacterDoc, type OptionalRule, type WeaponDef } from './character';
+import { DEFAULT_SETTINGS, HARMONIC_WEAPON, SKILLS, crewRolesOf, type CampaignSettings, type CharacterDoc, type OptionalRule, type WeaponDef } from './character';
 import { GENERAL_PAGES, HANDBOOKS } from './citations';
 import { CONDITION_EFFECTS, defensesInText, type Defenses } from './conditions';
 import { classColumns } from './classes';
@@ -17,7 +17,7 @@ import { biggerDie, infusionBenefits, infusionCharges, infusionFeature, infusion
 import { featEffects, pickedEffects, raceChoices, racePickLabel, racePicks as racePicks_, racialTraitOwner, type RaceChoice, type RacePick } from './raceChoices';
 import { NO_SECRETS, diceInText, fruitCategory, fruitParts, withSecrets, type Secrets, type SheetFruit } from './fruit';
 import { evaluate, evaluateNumber, explain, type ExprScope } from './expr';
-import { HAKI_PURIST_LEVELS, logiaCharges, parameciaCharges, zoanBeastForm, dreamPointsMax, hakiPuristPicks, hakiTier, healingSurgeMaxDice, piratePrestigeMax, specialReactionReduction, specialReactionUses } from './general';
+import { HAKI_PURIST_LEVELS, logiaCharges, parameciaCharges, zoanBeastForm, dreamPointsMax, hakiPuristPicks, hakiTier, healingSurgeMaxDice, piratePrestigeMax, prestigeHeld, specialReactionReduction, specialReactionUses } from './general';
 import { HAKI_COLORS, hakiTaken, puristStamina, type HakiColor, type PuristPick, type SurgeRecord } from './surges';
 import {
   ABILITIES,
@@ -121,7 +121,15 @@ export interface SheetAttack {
   /** "1d6 + 4" */
   damage: string;
   damageType: string;
+  /** The dice alone, before any modifier. */
+  damageDice: string;
+  /** Everything added to the dice. The player can put their own number in its place, like any other. */
+  damageMod: Stat;
   damageLines: BreakdownLine[];
+  /** The ability it attacks with. */
+  ability: Ability;
+  /** Whether this is the character's harmonic weapon. */
+  harmonic: boolean;
   notes: string[];
 }
 
@@ -193,6 +201,8 @@ export interface Sheet {
   /** Which of the campaign's optional rules this character has: Special Reactions, Haki Purist, Dream Points, I Won't Abandon My Dreams, Healing Surge. */
   optionalRules: Record<OptionalRule, boolean>;
   prestigeMax: number;
+  /** Pirate Prestige points in hand. */
+  prestige: number;
   healingSurgeDice: number;
   specialReactionReduction: string;
   attacksPerAction: number;
@@ -205,6 +215,8 @@ export interface Sheet {
   trackers: SheetTracker[];
   counters: SheetCounter[];
   attacks: SheetAttack[];
+  /** For a character with Harmonic Weaponry: the weapon chosen (null for none yet) and the ones there are. Null without the feature. */
+  harmonicWeapon: { id: string | null; weapons: { id: string; name: string }[]; page: number; book: string } | null;
   features: SheetFeature[];
   /** The Special Reactions every character has, with the book's text when the general rules are loaded. */
   specialReactions: { id: string; resource: string; name: string; text: string; page: number; roll?: string }[];
@@ -675,7 +687,13 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
   }));
 
   // 3. What rules expressions can see.
-  const toggleDefs = active.flatMap((a) => (a.def.toggle ? [{ def: a.def.toggle as ToggleDef, feature: a }] : []));
+  const allToggles = active.flatMap((a) => (a.def.toggle ? [{ def: a.def.toggle as ToggleDef, feature: a }] : []));
+  // Harmonic Weaponry: "Choose any weapon." Once one is chosen, Empowering Melody's bonus belongs to that weapon and
+  // is always in its numbers, so its switch (which adds to every attack) is only there until then.
+  const harmonicFeature = active.find((a) => slug(a.def.name) === 'harmonic_weaponry');
+  const harmonicId = harmonicFeature ? doc.weapons.find((w) => w.id === doc.choices[HARMONIC_WEAPON]?.[0])?.id ?? null : null;
+  const melody = harmonicId ? allToggles.filter((t) => t.def.id === 'harmonic_weapon') : [];
+  const toggleDefs = allToggles.filter((t) => !melody.includes(t));
   const on: ExprScope = {};
   for (const { def } of toggleDefs) on[def.id] = Boolean(doc.state.toggles[def.id]);
   // Tracker values (Hybrid Points held) are visible to expressions as tracker.<id>.
@@ -702,6 +720,7 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
     ranged: false,
     twoHanded: false,
     weapon: '',
+    harmonic: false,
     ...extra,
   });
 
@@ -709,7 +728,7 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
   const plainScope: ExprScope = {
     level, prof: prof.value, willpower: wp.value, mod, on, tracker, noArmor: doc.armor === null, noShield: !doc.shield, wearingArmor: doc.armor !== null,
     heavyArmor: doc.armor?.dexCap === 0, mediumArmor: typeof doc.armor?.dexCap === 'number' && doc.armor.dexCap > 0,
-    bruiserWeapon: false, melee: false, ranged: false, twoHanded: false, weapon: '',
+    bruiserWeapon: false, melee: false, ranged: false, twoHanded: false, weapon: '', harmonic: false,
   };
 
   // The character's race, background, crew role and feats, from the rules data.
@@ -742,6 +761,9 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
   for (const { def, feature } of toggleDefs) {
     if (!on[def.id]) continue;
     for (const effect of def.effects ?? []) effects.push({ effect, scopeOf: (x) => scopeFor(feature.source, x), from: feature.def.name, page: feature.def.page });
+  }
+  for (const { def, feature } of melody) {
+    for (const effect of def.effects ?? []) effects.push({ effect: { ...effect, when: 'harmonic' }, scopeOf: (x) => scopeFor(feature.source, x), from: feature.def.name, page: feature.def.page });
   }
   for (const feat of feats) {
     for (const effect of featEffects(feat, doc.choices)) effects.push({ effect, scopeOf: (x) => ({ ...plainScope, ...x }), from: feat.name, page: feat.source.page });
@@ -1166,20 +1188,24 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
 
   const attacks: SheetAttack[] = [unarmed, ...doc.weapons].map((weapon) => {
     const isUnarmed = weapon.id === 'unarmed';
+    const harmonic = harmonicId !== null && weapon.id === harmonicId;
     const covering = styles.filter((style) => isUnarmed || styleCovers(style.covers, weapon));
     const style = covering.reduce<(typeof styles)[number] | undefined>((best, c) => (!best || averageOf(c.dice) > averageOf(best.dice) ? c : best), undefined);
     // `weapon` is the weapon's name in the singular ("mace"), for feats that favour one kind of weapon.
-    const extra: ExprScope = { bruiserWeapon: covering.length > 0, melee: !weapon.ranged, ranged: Boolean(weapon.ranged), twoHanded: Boolean(weapon.twoHanded), weapon: slug(weapon.name) };
-    const attackNotes: string[] = [];
+    const extra: ExprScope = { bruiserWeapon: covering.length > 0, melee: !weapon.ranged, ranged: Boolean(weapon.ranged), twoHanded: Boolean(weapon.twoHanded), weapon: slug(weapon.name), harmonic };
+    const attackNotes: string[] = harmonic ? ['Harmonic weapon'] : [];
 
     let ability: Ability = 'str';
     const dexAllowed = covering.some((c) => c.dexterity);
     if (weapon.ability) ability = weapon.ability;
     else if (weapon.ranged) ability = 'dex';
     else if ((dexAllowed || (weapon.finesse && covering.length === 0)) && mod.dex! > mod.str!) ability = 'dex';
+    // "You can use your Charisma modifier, instead of Strength or Dexterity": the better one, unless the player set it.
+    if (harmonic && !weapon.ability && mod.cha! > mod[ability]!) ability = 'cha';
     if (weapon.finesse && covering.length > 0 && !dexAllowed && !weapon.ability) attackNotes.push('Finesse can\'t be used with a bruiser weapon');
 
-    const proficient = weapon.proficient ?? proficientWith(weapon);
+    // "You become proficient with that weapon if you aren't already."
+    const proficient = weapon.proficient ?? (harmonic || proficientWith(weapon));
     const hitLines: BreakdownLine[] = [{ label: `${ABILITY_NAMES[ability]} modifier`, value: mod[ability]! }];
     if (proficient) hitLines.push({ label: 'Proficiency bonus', value: prof.value });
     else attackNotes.push('Not proficient');
@@ -1213,16 +1239,22 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
     // Damage typed by hand may not be dice at all. Show it as typed and say so; the attack still rolls to hit.
     const spec = readDice(dice);
     const flat = damageLines.slice(1).reduce((total, l) => total + Number(l.value), 0);
-    if (spec) spec.bonus += flat;
+    // The player's own number, if they set one, stands in for everything added to the dice.
+    const damageMod = stat(doc, `damage.${weapon.id}`, `${weapon.name} damage modifier`, { value: flat, lines: damageLines.slice(1) });
+    if (spec) spec.bonus += damageMod.value;
     else attackNotes.push(`Can't read "${String(dice).slice(0, 20)}" as dice: fix the weapon's damage in Edit`);
 
     return withEdge({
       id: weapon.id,
       name: weapon.name,
       toHit: stat(doc, `attack.${weapon.id}`, `${weapon.name} attack`, { value: sum(hitLines), lines: hitLines }),
-      damage: spec ? formatDice(spec) : String(flat),
+      damage: spec ? formatDice(spec) : String(damageMod.value),
       damageType: weapon.damageType,
+      damageDice: String(dice),
+      damageMod,
       damageLines,
+      ability,
+      harmonic,
       notes: attackNotes,
     }, edgeOf('attack', { ability }));
   });
@@ -1623,6 +1655,7 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
     dreamPoints: { max: dreamMax, remaining: Math.max(0, dreamMax - doc.state.dreamPointsSpent) },
     optionalRules: { specialReactions: settings.specialReactions, hakiPurist: settings.hakiPurist, dreamPoints: settings.dreamPoints, abandonDreams: settings.abandonDreams, healingSurge: settings.healingSurge },
     prestigeMax: piratePrestigeMax(level),
+    prestige: prestigeHeld(doc.state.trackers),
     healingSurgeDice: settings.healingSurge ? healingSurgeMaxDice(level, Math.max(0, level - doc.state.hitDiceSpent)) : 0,
     specialReactionReduction: specialReactionReduction(level).text,
     attacksPerAction: Math.max(1, ...ofType('attacksPerAction').map((e) => amount(e))),
@@ -1638,6 +1671,10 @@ export function deriveSheet(saved: CharacterDoc, handbook: Map<string, RuleEntry
     spoken: languages,
     counters,
     attacks,
+    harmonicWeapon: harmonicFeature ? {
+      id: harmonicId, weapons: doc.weapons.map((w) => ({ id: w.id, name: w.name })),
+      page: harmonicFeature.def.page, book: harmonicFeature.source.entry.source.book,
+    } : null,
     features,
     notes,
     haki: {

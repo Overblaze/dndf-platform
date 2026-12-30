@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_NAMES, HANDBOOKS, SKILLS, cite, crewRolesOf, otherVersion, raceChoices, racePicks as racePicksOf, speedLine, armorFromItem, classScope, deriveSheet, evaluateNumber, levelUp, newCharacter, weaponFromItem, customClassEntry, customClassId, isCustomClassId, rulesFor, type Ability, type AbilityScores, type CustomClass, type SectionDef, type ScoreOrigin, type CharacterClass, type CharacterDoc, type RulesVersion, type WeaponDef } from '@dndf/engine';
+import { ABILITIES, ABILITY_NAMES, HANDBOOKS, HARMONIC_WEAPON, SKILLS, cite, crewRolesOf, otherVersion, raceChoices, racePicks as racePicksOf, speedLine, armorFromItem, classScope, deriveSheet, evaluateNumber, levelUp, newCharacter, weaponFromItem, customClassEntry, customClassId, isCustomClassId, rulesFor, type Ability, type AbilityScores, type CustomClass, type SectionDef, type ScoreOrigin, type CharacterClass, type CharacterDoc, type RulesVersion, type WeaponDef } from '@dndf/engine';
 import { AbilityScoresField, originOf } from './AbilityScoresField';
 import { useMemo, useState } from 'react';
 import { CustomClassDialog } from './CustomClassDialog';
@@ -112,6 +112,8 @@ export function CharacterForm({ initial, onSave, onCancel, onCompare }: { initia
     ...picks.map((f) => [f.choices.id, choices[f.choices.id] ?? []] as const),
     ...racePicks.filter((c) => (choices[c.id] ?? []).length > 0).map((c) => [c.id, choices[c.id]!] as const),
     ...nestedPicks.filter((p) => p.picked.length > 0).map((p) => [p.key, p.picked] as const),
+    // Chosen on the Combat tab, not here: kept through an edit.
+    ...(choices[HARMONIC_WEAPON]?.length ? [[HARMONIC_WEAPON, choices[HARMONIC_WEAPON]!] as const] : []),
   ]);
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const setWeapon = (i: number, patch: Partial<WeaponDef>) => setWeapons(weapons.map((w, j) => (j === i ? { ...w, ...patch } : w)));

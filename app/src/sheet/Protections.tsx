@@ -34,7 +34,7 @@ export function ProtectionsCard({ live }: { live: LiveCharacter }) {
   return (
     <section className="card">
       <h2>Resistances and immunities</h2>
-      {!any && <p className="soft">None. Add one below, or give one to an item in “Make an item”.</p>}
+      {!any && <p className="soft">None.</p>}
       {KINDS.filter((k) => sheet.protections[k.id].length > 0).map((k) => (
         <div key={k.id} className="tracker">
           <div className="resource-name">{k.name}</div>
@@ -47,9 +47,11 @@ export function ProtectionsCard({ live }: { live: LiveCharacter }) {
           </div>
         </div>
       ))}
+      <details className="rule-text">
+        <summary>Add your own</summary>
       <div className="grid-2">
         <label className="field">
-          <span className="label">Add your own</span>
+          <span className="label">What kind</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value as DefenseKind); setWhat(''); }}>
             <option value="resist">Resistance to (half damage)</option>
             <option value="immune">Immunity to (no damage)</option>
@@ -66,8 +68,9 @@ export function ProtectionsCard({ live }: { live: LiveCharacter }) {
       <button className="btn" disabled={!what.trim()} onClick={add}>Add it</button>
       <p className="page-ref">
         Choose the damage type when you take damage and these are applied for you: resistance halves, vulnerability doubles, immunity takes none (5e SRD 5.1 p. 97).
-        A condition you are immune to can still be marked, and does nothing. Tap one of your own to remove it; the others come from a feature, an item or a condition.
+        A condition you are immune to can still be marked, and does nothing. Tap one of your own to remove it; the others come from a feature, an item (“Make an item” can give one) or a condition.
       </p>
+      </details>
     </section>
   );
 }
