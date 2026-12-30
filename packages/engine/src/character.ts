@@ -121,6 +121,12 @@ export interface SheetAppearance {
   cardColor?: string;
 }
 
+/**
+ * The key in `CharacterDoc.choices` for a Skald's or Virtuoso's harmonic weapon: one weapon id ("item:<id>" for a made
+ * item). Kept there, not in a field of its own, because an older copy of the bot or the site drops fields it doesn't know.
+ */
+export const HARMONIC_WEAPON = 'harmonicWeapon';
+
 export interface CharacterDoc {
   schema: 1;
   name: string;
@@ -145,7 +151,7 @@ export interface CharacterDoc {
   extraSaves?: Ability[];
   /** Set once the player has seen that the sheet adds racial and feat ability increases itself; before that they were typed in. */
   abilityIncreasesChecked?: boolean;
-  /** Picks made from option groups, by choice id (furyFeatures → option ids). */
+  /** Picks made from option groups, by choice id (furyFeatures → option ids). `HARMONIC_WEAPON` holds the id of the harmonic weapon. */
   choices: Record<string, string[]>;
   armor: ArmorDef | null;
   shield: boolean;

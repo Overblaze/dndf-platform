@@ -30,6 +30,13 @@ export function piratePrestigeMax(level: number): number {
   return Math.ceil(level / 2);
 }
 export const MVP_PRESTIGE_DIE = '1d4';
+/** Where the points held are kept: `state.trackers`, which every version of the app keeps. No rest changes them. */
+export const PRESTIGE_TRACKER = 'prestige';
+/** The points held, whatever is in a damaged save. The player may hold more than the maximum if the DM says so. */
+export function prestigeHeld(trackers: Record<string, unknown>): number {
+  const held = trackers[PRESTIGE_TRACKER];
+  return typeof held === 'number' && Number.isFinite(held) ? Math.max(0, Math.round(held)) : 0;
+}
 
 /** Tier 2 at 4 features of a color, tier 3 at 6. Amateur (Common) features don't count — p221. */
 export function hakiTier(featuresOfColor: { rarity: string }[]): 0 | 1 | 2 | 3 {

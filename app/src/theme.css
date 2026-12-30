@@ -1025,6 +1025,69 @@ a.btn {
   flex: 1;
 }
 
+/* A line that opens something (the Library's lists): the name, its details under it, and an arrow at the end. */
+.resource.character-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  gap: 2px 12px;
+  padding: 10px 6px;
+  border-top: 1px solid var(--rule);
+}
+
+.card > h2 + .resource.character-link {
+  border-top: 0;
+}
+
+.resource.character-link > * {
+  grid-column: 1;
+}
+
+.resource.character-link::after {
+  content: '›';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--accent-ink);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.resource.character-link:hover {
+  background: var(--card-inner);
+}
+
+/* The box gives way before the buttons do, so "Use calculated" is never cut off on a phone. */
+.own-number input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+
+.own-number .btn {
+  flex: none;
+}
+
+.harmonic-pick {
+  margin: 8px 0 12px;
+}
+
+@media (max-width: 759px) {
+  .head-actions:not(.show-more) .more-actions {
+    display: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .more-toggle {
+    display: none;
+  }
+
+  .more-actions {
+    display: contents;
+  }
+}
+
 /* A character or a ship in a list: a tile, so it reads as a thing already made, not a line of text. */
 .object-grid {
   display: grid;
@@ -1480,7 +1543,7 @@ a {
   }
 
   .sheet-head {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(260px, 1fr) minmax(0, auto);
     align-items: center;
   }
 

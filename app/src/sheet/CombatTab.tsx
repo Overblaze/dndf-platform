@@ -1,5 +1,7 @@
-import { cite, gainTempHp, setToggle, setTracker, spendResource, activateFeature, type SheetFeature, type SheetResource } from '@dndf/engine';
+import { useState } from 'react';
+import { cite, gainTempHp, HARMONIC_WEAPON, setToggle, setTracker, spendResource, activateFeature, type SheetFeature, type SheetResource } from '@dndf/engine';
 import { EdgeNote } from '../components/EdgeNote';
+import { AttackDialog } from './AttackDialog';
 import { ProtectionsCard } from './Protections';
 import { Pips } from '../components/Pips';
 import { featureRef } from './FeaturesTab';
@@ -96,6 +98,15 @@ function FeatureAction({ feature, live }: { feature: SheetFeature; live: LiveCha
 export function CombatTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenStat }) {
   const rolls = useRolls();
   const { sheet, doc } = live;
+  const [opened, setOpened] = useState<string | null>(null);
+  const openedAttack = sheet.attacks.find((a) => a.id === opened);
+  const chooseHarmonic = (id: string) => {
+    const { [HARMONIC_WEAPON]: _was, ...choices } = doc.choices;
+    // The switch it replaces is put away with it, so clearing the choice never leaves a forgotten bonus on.
+    const { harmonic_weapon: _on, ...toggles } = doc.state.toggles;
+    const name = sheet.harmonicWeapon?.weapons.find((w) => w.id === id)?.name;
+    live.setDoc({ ...doc, choices: id ? { ...choices, [HARMONIC_WEAPON]: [id] } : choices, state: { ...doc.state, toggles } }, name ? `Harmonic weapon: ${name}` : 'No harmonic weapon');
+  };
   const general = new Set(['healing_surge', ...sheet.specialReactions.map((r) => r.resource)]);
   const featureOwned = new Set(sheet.features.flatMap((f) => (f.resource && !f.toggle ? [f.resource] : [])));
   const pools = sheet.resources.filter((r) => !general.has(r.id) && !featureOwned.has(r.id));
@@ -111,7 +122,41 @@ export function CombatTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
 
   return (
     <>
-      <ProtectionsCard live={live} />
+      <section className="card">
+        <h2>Attacks</h2>
+        <p className="page-ref">{sheet.attacksPerAction} attack{sheet.attacksPerAction > 1 ? 's' : ''} per Attack action · tap a name to see or change its numbers</p>
+        {sheet.harmonicWeapon && (
+          <label className="field harmonic-pick">
+            <span className="label">Harmonic weapon <span className="page-ref">{cite(sheet.harmonicWeapon.book, sheet.harmonicWeapon.page)}</span></span>
+            <select value={sheet.harmonicWeapon.id ?? ''} onChange={(e) => chooseHarmonic(e.target.value)} disabled={sheet.harmonicWeapon.weapons.length === 0}>
+              <option value="">{sheet.harmonicWeapon.weapons.length ? 'None chosen' : 'Add a weapon first (Edit, or Inventory)'}</option>
+              {sheet.harmonicWeapon.weapons.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+          </label>
+        )}
+        {sheet.attacks.map((attack) => (
+          <div key={attack.id} className="attack">
+            <button className="attack-name" onClick={() => setOpened(attack.id)}>
+              <span className="resource-name">{attack.name}</span>
+              <span className="page-ref">{[attack.damageType, ...attack.notes].join(' · ')}</span>
+              {attack.edge && <EdgeNote edge={attack.edge} />}
+            </button>
+            <button
+              className={attack.toHit.overridden ? 'btn btn-roll edited' : 'btn btn-roll'}
+              onClick={() => rolls.d20(`${attack.name} attack`, attack.toHit.value, { title: `${attack.name} damage`, dice: attack.damage, type: attack.damageType }, attack.edge)}
+              aria-label={`Roll ${attack.name} attack, ${formatStat(attack.toHit.value, 'mod')}`}
+            >
+              <span className="label">Hit</span>
+              <span className="num">{formatStat(attack.toHit.value, 'mod')}</span>
+            </button>
+            <button className={attack.damageMod.overridden ? 'btn btn-roll edited' : 'btn btn-roll'} onClick={() => rolls.dice(`${attack.name} damage`, attack.damage)} aria-label={`Roll ${attack.name} damage, ${attack.damage}`}>
+              <span className="label">Damage</span>
+              <span className="num">{attack.damage}</span>
+            </button>
+          </div>
+        ))}
+      </section>
+
       {(sheet.toggles.length > 0 || sheet.notes.length > 0) && (
         <section className="card">
           <h2>{sheet.toggles.length > 0 ? 'Toggles' : 'In effect'}</h2>
@@ -146,31 +191,7 @@ export function CombatTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
         </section>
       )}
 
-      <section className="card">
-        <h2>Attacks</h2>
-        <p className="page-ref">{sheet.attacksPerAction} attack{sheet.attacksPerAction > 1 ? 's' : ''} per Attack action</p>
-        {sheet.attacks.map((attack) => (
-          <div key={attack.id} className="attack">
-            <button className="attack-name" onClick={() => onOpen(attack.toHit, 'mod', true)}>
-              <span className="resource-name">{attack.name}</span>
-              <span className="page-ref">{[attack.damageType, ...attack.notes].join(' · ')}</span>
-              {attack.edge && <EdgeNote edge={attack.edge} />}
-            </button>
-            <button
-              className={attack.toHit.overridden ? 'btn btn-roll edited' : 'btn btn-roll'}
-              onClick={() => rolls.d20(`${attack.name} attack`, attack.toHit.value, { title: `${attack.name} damage`, dice: attack.damage, type: attack.damageType }, attack.edge)}
-              aria-label={`Roll ${attack.name} attack, ${formatStat(attack.toHit.value, 'mod')}`}
-            >
-              <span className="label">Hit</span>
-              <span className="num">{formatStat(attack.toHit.value, 'mod')}</span>
-            </button>
-            <button className="btn btn-roll" onClick={() => rolls.dice(`${attack.name} damage`, attack.damage)} aria-label={`Roll ${attack.name} damage, ${attack.damage}`}>
-              <span className="label">Damage</span>
-              <span className="num">{attack.damage}</span>
-            </button>
-          </div>
-        ))}
-      </section>
+      <ProtectionsCard live={live} />
 
       {sheet.formulas.length > 0 && (
         <section className="card">
@@ -277,6 +298,7 @@ export function CombatTab({ live, onOpen }: { live: LiveCharacter; onOpen: OpenS
           </section>
         );
       })}
+      {openedAttack && <AttackDialog attack={openedAttack} live={live} onClose={() => setOpened(null)} />}
     </>
   );
 }
